@@ -148,3 +148,15 @@ src/domain/     plain rules: no I/O, no HTTP
 scripts/        things you run by hand
 docs/           milestones and user stories
 ```
+
+### Build Progress
+
+| Build | Status | Verification |
+|---|---|---|
+| Build 1 | Completed | Domain core, booking rules and waitlist tests |
+| Build 2 | Completed | Event search, filtering, sorting and tests |
+| Build 3 | Completed | Architecture, state machine and HTTP server |
+| Build 4 | Completed | REST API and mock payment |
+| Build 5 | Completed | SQLite persistence, 51 passing tests, server restart persistence and overselling demonstration |
+
+Build 5 verification: With one ticket remaining and 50 reservation attempts, exactly one reservation succeeded and 49 were rejected with `SOLD_OUT`. Tickets sold did not exceed capacity.
