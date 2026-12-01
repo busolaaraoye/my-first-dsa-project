@@ -2,15 +2,15 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { DomainError } from "../domain/errors.js";
-import { createMemoryRepository } from "../repositories/memory.js";
+import { createSQLiteRepository } from "../repositories/sqlite.js";
 import { createEventService } from "../services/eventService.js";
 import { createBookingService } from "../services/bookingService.js";
 import { createMockPaymentGateway } from "../lib/mockPaymentGateway.js";
 
 const PUBLIC_DIR = path.resolve("public");
 
-// Create the shared in-memory storage and services.
-const repository = createMemoryRepository();
+// Create the shared SQLite storage and services.
+const repository = createSQLiteRepository();
 const paymentGateway = createMockPaymentGateway();
 
 const eventService = createEventService(repository);
