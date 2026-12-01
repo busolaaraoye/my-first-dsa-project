@@ -1,4 +1,5 @@
 import { createStore } from "../domain/inventory.js";
+import { DomainError } from "../domain/errors.js";
 
 export function createMemoryRepository() {
     const store = createStore();
@@ -57,6 +58,38 @@ export function createMemoryRepository() {
 
             Object.assign(booking, updates);
             return booking;
+        },
+
+        async reserveSeats(tierId, quantity) {
+            const tier = await this.getTierById(tierId);
+
+            if (!tier || tier.available < quantity) {
+                throw new DomainError(
+                    "Not enough tickets available",
+                    "SOLD_OUT"
+            );
+            }
+
+            tier.available -= quantity;
+            tier.sold += quantity;
+
+    return tier;
+        },
+
+        async releaseSeats(tierId, quantity) {
+            const tier = await this.getTierById(tierId);
+
+            if (!tier || tier.sold < quantity) {
+                throw new DomainError(
+                    "Cannot release these seats",
+                    "INVALID_STATE"
+                );
+            }
+
+            tier.sold -= quantity;
+            tier.available += quantity;
+
+    return tier;
         },
     };
 }
