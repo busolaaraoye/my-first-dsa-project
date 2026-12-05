@@ -1,4 +1,3 @@
-
 import { db } from "../src/db/connection.js";
 
 const userId = "seed-organizer";

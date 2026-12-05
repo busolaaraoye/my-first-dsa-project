@@ -1,10 +1,37 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-  <title>Eventry</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Find and book experiences with Eventry.">
+  <title>Eventry — Find your next experience</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/pages/home.js"></script>
 </head>
 <body>
-  <h1>Welcome to Eventry!</h1>
-  <p>Our Build 3 server is working.</p>
+  <header class="site-header"><a class="brand" href="/">eventry<span>.</span></a><a class="nav-link" href="#events">Explore events</a></header>
+  <main>
+    <section class="hero">
+      <div class="hero-content">
+        <span class="eyebrow">GOOD THINGS ARE HAPPENING</span>
+        <h1>Find your next<br><span>great experience.</span></h1>
+        <p>Discover events, meet your people and make plans worth looking forward to.</p>
+        <a class="button button-light" href="#events">Explore events <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="hero-note"><span class="hero-dot"></span> Discover. Connect. Experience.</div>
+    </section>
+    <section class="events-section page-wrap" id="events">
+      <div class="section-heading"><div><span class="eyebrow">CURATED FOR YOU</span><h2>Upcoming events</h2><p class="muted">Find something worth stepping out for.</p></div><span id="result-count" class="result-count" aria-live="polite">Loading events…</span></div>
+      <form id="filters" class="filter-panel">
+        <div class="field search-field"><label for="search">Search events</label><input id="search" type="search" placeholder="Try music, tech, Lagos…"></div>
+        <div class="field"><label for="city">City</label><select id="city"><option value="">All cities</option><option>Lagos</option><option>Abuja</option><option>Ibadan</option></select></div>
+        <div class="field"><label for="max-price">Maximum price (₦)</label><input id="max-price" type="number" min="0" step="500" placeholder="No limit"></div>
+        <div class="field"><label for="sort">Sort by</label><select id="sort"><option value="date">Date: soonest</option><option value="price">Price: lowest</option><option value="title">Event name</option></select></div>
+      </form>
+      <div id="event-list" class="event-grid" aria-live="polite"><p class="muted">Loading events…</p></div>
+    </section>
+    <section class="bottom-cta"><span class="eyebrow">MAKE THE MOST OF YOUR TIME</span><h2>Your next favourite memory<br>could be one click away.</h2><a class="button button-light" href="#events">Find an event</a></section>
+  </main>
+  <footer class="site-footer">Made for moments that matter. <span>Eventry © 2026</span></footer>
 </body>
 </html>
