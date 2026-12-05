@@ -126,3 +126,45 @@ Verification
 Notes
 
 The API uses in-memory storage, so its data is reset when the server restarts. The mock payment gateway uses test tokens and does not process real card details.
+
+## Build 5 – SQLite Persistence and Overselling Protection
+
+**AI tool used:** ChatGPT
+
+**Purpose:** To implement SQLite persistence and prevent overselling when multiple booking requests attempt to reserve the last available ticket.
+
+**Assistance received:**
+
+- Setting up the SQLite database using Node.js's built-in `node:sqlite` module.
+- Creating the database schema for users, events, ticket tiers and bookings.
+- Implementing the SQLite repository while preserving the repository methods used by the application.
+- Connecting the HTTP router to the SQLite repository.
+- Implementing atomic seat reservation and release operations.
+- Creating a test for 50 simultaneous reservation attempts when only one seat remains.
+- Creating a database seed script and an overselling demonstration script.
+- Debugging errors and running the automated tests.
+
+**Problems identified and corrections:**
+
+1. The overselling test initially failed on repeated runs because it reused an email address that already existed in the database.
+   - Corrected this by generating unique IDs and email addresses for each test run using `randomUUID()`.
+
+2. The reservation logic needed to prevent the number of tickets sold from exceeding the tier capacity.
+   - Used an atomic SQL update with a capacity condition. If the update changes no rows, the repository returns a `SOLD_OUT` error.
+
+**Testing and verification:**
+
+- Ran `npm test`: 51 tests passed, 0 failed.
+- Ran the overselling demonstration with 50 reservation attempts and one seat remaining.
+- Exactly 1 reservation succeeded and 49 requests were rejected as sold out.
+- Confirmed that tickets sold reached 50, equal to the capacity, without exceeding it.
+- Ran the seed script.
+- Restarted the server and confirmed that event data remained available.
+
+**Learning outcomes:**
+
+I practised SQLite, database schemas, repositories, SQL constraints, parameterised queries, atomic updates and automated testing. I also learned why checking available seats separately from updating the database can cause overselling.
+
+**Review and responsibility:**
+
+AI suggestions were reviewed and tested during development. I remain responsible for understanding the implementation and verifying that the project meets the requirements.
