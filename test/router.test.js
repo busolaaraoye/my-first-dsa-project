@@ -82,7 +82,8 @@ test("GET / serves the Eventry homepage", async () => {
         const result = await response.text();
 
         assert.equal(response.status, 200);
-        assert.match(result, /Welcome to Eventry!/);
+        assert.match(result, /Eventry — Find your next experience/);
+        assert.match(result, /id="event-list"/);
     } finally {
         await new Promise((resolve) => app.close(resolve));
     }
