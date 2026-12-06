@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eventry | Organizer Dashboard</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header>
+    <h1>Eventry Organizer Dashboard</h1>
+    <button id="logout" class="button button-dark" type="button">
+      Logout
+    </button>
+  </header>
+
+  <main>
+    <section>
+      <h2>Create an Event</h2>
+
+      <form id="event-form">
+        <label>
+          Event title
+          <input name="title" required>
+        </label>
+
+        <label>
+          City
+          <input name="city" required>
+        </label>
+
+        <label>
+          Venue
+          <input name="venue" required>
+        </label>
+
+        <label>
+          Date
+          <input name="date" type="date" required>
+        </label>
+
+        <button class="button button-dark" type="submit">
+          Create Event
+        </button>
+      </form>
+
+      <p id="message"></p>
+    </section>
+
+    <section>
+      <h2>My Events</h2>
+      <div id="events"></div>
+    </section>
+  </main>
+
+  <script type="module" src="/js/pages/organizer.js"></script>
+</body>
+</html> 
