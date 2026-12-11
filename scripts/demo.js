@@ -1,7 +1,8 @@
 import {
     createStore,
     createEvent,
-    addTier, 
+    addTier,
+    publishEvent,
     book,
     cancelBooking,
 }  from "../src/domain/inventory.js";
@@ -23,6 +24,7 @@ const event = createEvent(store, {
 
 //3. Add a ticket tier 
 const tier = addTier(event, "VIP", 1500000, 10);
+publishEvent(store, event.id);
 
 //4. Book 3 tickets
 const booking = book(store, event, tier, "Ada", 3);

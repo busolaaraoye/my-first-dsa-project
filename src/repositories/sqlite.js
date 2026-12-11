@@ -47,6 +47,7 @@ function mapBooking(row) {
         totalPrice: row.total_price,
         status: row.status.toUpperCase(),
         paymentReference: row.payment_reference,
+        createdAt: row.created_at,
     };
 }
 
@@ -140,50 +141,53 @@ export function createSQLiteRepository() {
         },
 
         async reserveSeats(tierId, quantity) {
-    const result = db.prepare(`
-        UPDATE ticket_tiers
-        SET sold = sold + ?
-        WHERE id = ?
-        AND sold + ? <= capacity
-    `).run(quantity, tierId, quantity);
+            const result = db.prepare(`
+                UPDATE ticket_tiers
+                SET sold = sold + ?
+                WHERE id = ?
+                AND sold + ? <= capacity
+            `).run(quantity, tierId, quantity);
 
-    if (result.changes === 0) {
-        throw new DomainError(
-            "Not enough tickets available",
-            "SOLD_OUT"
-        );
-    }
+            if (result.changes === 0) {
+                throw new DomainError(
+                    "Not enough tickets available",
+                    "SOLD_OUT"
+                );
+            }
 
-    return this.getTierById(tierId);
-},
+            return this.getTierById(tierId);
+        },
 
         async releaseSeats(tierId, quantity) {
-    const result = db.prepare(`
-        UPDATE ticket_tiers
-        SET sold = sold - ?
-        WHERE id = ?
-        AND sold >= ?
-    `).run(quantity, tierId, quantity);
+            const result = db.prepare(`
+                UPDATE ticket_tiers
+                SET sold = sold - ?
+                WHERE id = ?
+                AND sold >= ?
+            `).run(quantity, tierId, quantity);
 
-        if (result.changes === 0) {
-            throw new DomainError(
-                "Cannot release these seats",
-                "INVALID_STATE"
-        );
-    }
+            if (result.changes === 0) {
+                throw new DomainError(
+                    "Cannot release these seats",
+                    "INVALID_STATE"
+                );
+            }
 
-    return this.getTierById(tierId);
-},
+            return this.getTierById(tierId);
+        },
 
         // BOOKINGS
         async saveBooking(booking) {
+            const createdAt =
+                booking.createdAt ?? new Date().toISOString();
+
             db.prepare(`
                 INSERT INTO bookings (
                     id, reference, event_id, tier_id, user_id,
                     customer_name, quantity, total_price, status,
-                    payment_reference
+                    payment_reference, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `).run(
                 booking.id,
                 booking.reference,
@@ -194,10 +198,14 @@ export function createSQLiteRepository() {
                 booking.quantity,
                 booking.totalPrice,
                 booking.status.toLowerCase(),
-                booking.paymentReference ?? null
+                booking.paymentReference ?? null,
+                createdAt
             );
 
-            return booking;
+            return {
+                ...booking,
+                createdAt,
+            };
         },
 
         async getBookingByReference(reference) {
@@ -206,6 +214,26 @@ export function createSQLiteRepository() {
             `).get(reference);
 
             return mapBooking(row);
+        },
+
+        async listBookingsByUser(userId) {
+            const rows = db.prepare(`
+                SELECT * FROM bookings
+                WHERE user_id = ?
+                ORDER BY rowid DESC
+            `).all(userId);
+
+            return rows.map(mapBooking);
+        },
+
+        async listPendingBookings() {
+            const rows = db.prepare(`
+                SELECT * FROM bookings
+                WHERE status = 'pending'
+                ORDER BY created_at ASC
+            `).all();
+
+            return rows.map(mapBooking);
         },
 
         async updateBooking(reference, updates) {
@@ -225,7 +253,72 @@ export function createSQLiteRepository() {
                 reference
             );
 
-            return updated;
+            return this.getBookingByReference(reference);
+        },
+
+        // ATOMIC BOOKING CANCELLATION AND SEAT RELEASE
+        async cancelBookingAndReleaseSeats(
+            reference,
+            expectedStatus,
+            updates
+        ) {
+            db.exec("BEGIN IMMEDIATE");
+
+            try {
+                const booking = db.prepare(`
+                    SELECT * FROM bookings
+                    WHERE reference = ?
+                `).get(reference);
+
+                if (
+                    !booking ||
+                    booking.status !== expectedStatus.toLowerCase()
+                ) {
+                    db.exec("ROLLBACK");
+                    return null;
+                }
+
+                const updated = db.prepare(`
+                    UPDATE bookings
+                    SET status = ?, payment_reference = ?
+                    WHERE reference = ? AND status = ?
+                `).run(
+                    updates.status.toLowerCase(),
+                    updates.paymentReference ?? booking.payment_reference,
+                    reference,
+                    expectedStatus.toLowerCase()
+                );
+
+                if (updated.changes !== 1) {
+                    db.exec("ROLLBACK");
+                    return null;
+                }
+
+                const released = db.prepare(`
+                    UPDATE ticket_tiers
+                    SET sold = sold - ?
+                    WHERE id = ? AND sold >= ?
+                `).run(
+                    booking.quantity,
+                    booking.tier_id,
+                    booking.quantity
+                );
+
+                if (released.changes !== 1) {
+                    throw new DomainError(
+                        "Cannot release these seats",
+                        "INVALID_STATE"
+                    );
+                }
+
+                db.exec("COMMIT");
+
+                return this.getBookingByReference(reference);
+
+            } catch (error) {
+                db.exec("ROLLBACK");
+                throw error;
+            }
         },
     };
 }

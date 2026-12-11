@@ -160,3 +160,98 @@ docs/           milestones and user stories
 | Build 5 | Completed | SQLite persistence, 51 passing tests, server restart persistence and overselling demonstration |
 
 Build 5 verification: With one ticket remaining and 50 reservation attempts, exactly one reservation succeeded and 49 were rejected with `SOLD_OUT`. Tickets sold did not exceed capacity.
+# Build 6: Frontend on Mock Data
+
+**Event Browsing**
+
+* The frontend must display available events using mock data.
+* Users must be able to browse available events.
+* Users must be able to search for events.
+* Users must be able to filter events.
+* Users must be able to sort events.
+
+**Event Details**
+
+* Users must be able to view an individual event's details.
+* Event details must include relevant event information and available ticket tiers.
+* Ticket tiers must display their prices and availability.
+
+**Ticket Selection**
+
+* Users must be able to choose a ticket tier.
+* Users must be able to select the quantity of tickets.
+* Sold-out ticket tiers must not be available for selection.
+* The selected ticket quantity must not exceed the available ticket capacity.
+
+**Checkout**
+
+* Users must be able to proceed to checkout after selecting tickets.
+* Checkout must display a countdown timer.
+* The countdown must start at 10 minutes.
+
+**Mock Card Payment**
+
+* The checkout must support simulated card payment.
+* Users must be able to complete a mock payment.
+* The interface must display the payment outcome.
+* The mock payment must not process real money or require real card details.
+
+**Frontend Implementation**
+
+* The frontend must use HTML, CSS, and JavaScript without a framework.
+* Browser JavaScript must use ES modules where appropriate.
+* The interface must support accessible forms and controls.
+* The interface must be usable on different screen sizes.
+# Build 7: Login, Roles and a Connected App
+
+**Signup and Login**
+
+* Users must be able to create accounts.
+* New accounts must default to the attendee role.
+* Public signup must allow attendee and organizer accounts.
+* Staff accounts must not be created through public signup.
+* Passwords must be hashed using Node.js scrypt with a fresh random salt.
+* Passwords must never appear in public user responses.
+* Users must be able to log in using their registered credentials.
+* Successful login must return a signed HS256 token.
+* The `/api/auth/me` endpoint must verify the user's token.
+
+**Authentication**
+
+* Protected API routes must use `Authorization: Bearer <token>`.
+* Protected routes must not rely on the Build 4 `x-user-id` header.
+* Requests with missing, invalid, or expired tokens must be rejected.
+* The application must distinguish authentication from authorization.
+
+**Role-Based Authorization**
+
+* The application must support attendee, organizer, and staff roles.
+* Organizers must be allowed to create events.
+* Organizers must be allowed to create ticket tiers.
+* Organizers must be allowed to publish and unpublish events.
+* Attendees must be allowed to use booking routes.
+* Attendees must only access their own private booking information.
+* Organizers must only manage their own events.
+* Staff accounts must be provisioned through a trusted administrative process.
+
+**Connected Frontend**
+
+* The website must communicate with the real backend API using `fetch`.
+* Authenticated API requests must include the bearer token.
+* The application must provide an attendee tickets page.
+* The application must provide an organizer dashboard page.
+* The demo checkout must not request real card details.
+
+**Database and Persistence Boundary**
+
+* User accounts must be stored in SQLite.
+* The existing Build 4 event and booking service repositories must remain in memory.
+* Event and booking data must reset when the server restarts.
+* The existing SQLite repository work must not be described as fully connected to the event and booking services.
+
+**Token Secret**
+
+* The application must support a `TOKEN_SECRET` environment variable.
+* A development-only fallback secret may be used locally.
+* Production must use a long, randomly generated token secret.
+* Production secrets must never be committed to the repository.

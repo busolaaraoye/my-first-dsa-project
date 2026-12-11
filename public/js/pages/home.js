@@ -13,19 +13,20 @@ function eventCard(event) {
   const cheapest = Math.min(...event.tiers.map(tier => tier.priceCents));
   const available = event.tiers.reduce((sum, tier) => sum + tier.capacity - tier.sold, 0);
   const card = el("article", { className: "event-card" });
-  const image = el("img", { className: "event-image", src: event.image, alt: `${event.title} event`, loading: "lazy" });
+  const image = event.image ? el("img", { className: "event-image", src: event.image, alt: `${event.title} event`, loading: "lazy" }) : null;
   const body = el("div", { className: "event-card-body" }, [
-    el("span", { className: "eyebrow", text: event.category }),
+    el("span", { className: "eyebrow", text: event.category || "EVENT" }),
     el("h2", { text: event.title }),
     el("p", { className: "event-meta", text: `⌖ ${event.city} · ${formatDate(event.date)}` }),
-    el("p", { className: "event-description", text: event.description }),
+    el("p", { className: "event-description", text: event.description || `${event.venue}, ${event.city}` }),
     el("div", { className: "card-bottom" }, [
       el("div", {}, [el("span", { className: "muted small", text: "Tickets from" }), el("strong", { className: "price", text: formatMoney(cheapest) })]),
       el("a", { className: "button button-dark", href: `/event.html?id=${encodeURIComponent(event.id)}` }, "View event")
     ]),
     el("p", { className: "availability", text: available > 0 ? `${available} tickets available` : "All tickets sold out" })
   ]);
-  card.append(image, body);
+  if (image) card.append(image, body);
+  else card.append(body);
   return card;
 }
 
