@@ -6,18 +6,41 @@ import { createSQLiteRepository } from "../repositories/sqlite.js";
 import { createEventService } from "../services/eventService.js";
 import { createBookingService } from "../services/bookingService.js";
 import { createMockPaymentGateway } from "../lib/mockPaymentGateway.js";
+import { createAuthService, publicUser } from "../services/authService.js";
+import { createWaitlistService } from "../services/waitlistService.js";
+import { createMaintenanceJob } from "../jobs/maintenance.js";
+import { userRepository } from "../repositories/users.js";
+import { requireUser, requireRole } from "./guards.js";
 
 const PUBLIC_DIR = path.resolve("public");
 
 // Create the shared SQLite storage and services.
 const repository = createSQLiteRepository();
 const paymentGateway = createMockPaymentGateway();
+const waitlistService = createWaitlistService();
+const maintenanceJob = createMaintenanceJob({
+    repository,
+    waitlistService,
+});
+async function runMaintenance() {
+    try {
+        await maintenanceJob.expirePendingBookings();
+    } catch (error) {
+        console.error("Maintenance job failed:", error);
+    }
+}
+
+void runMaintenance();
+
+const maintenanceTimer = setInterval(runMaintenance, 60 * 1000);
+maintenanceTimer.unref?.();
 
 const eventService = createEventService(repository);
 const bookingService = createBookingService(
     repository,
     paymentGateway
 );
+const authService = createAuthService(userRepository);
 
 
 // Send JSON responses.
@@ -40,14 +63,19 @@ function getStatusCode(error) {
         BAD_REQUEST: 400,
 
         UNAUTHENTICATED: 401,
+        INVALID_CREDENTIALS: 401,
         PAYMENT_DECLINED: 402,
         FORBIDDEN: 403,
         NOT_FOUND: 404,
 
+        EMAIL_TAKEN: 409,
         SOLD_OUT: 409,
         INVALID_STATE: 409,
         INVALID_TRANSITION: 409,
         ALREADY_CANCELLED: 409,
+        NOT_SOLD_OUT: 409,
+        ALREADY_ON_WAITLIST: 409,
+        OFFER_EXPIRED: 409,
     };
 
     return statusCodes[error.code] ?? 500;
@@ -195,6 +223,36 @@ export function matchPath(routePath, requestPath) {
 // All Build 4 API routes.
 const routes = [
 
+    // AUTHENTICATION
+    {
+        method: "POST",
+        path: "/api/auth/signup",
+        handler: async (req, res) => {
+            const result = await authService.signup(req.body);
+            sendJson(res, 201, result);
+        },
+    },
+    {
+        method: "POST",
+        path: "/api/auth/login",
+        handler: async (req, res) => {
+            const result = await authService.login(req.body);
+            sendJson(res, 200, result);
+        },
+    },
+    {
+        method: "GET",
+        path: "/api/auth/me",
+        handler: (req, res) => {
+            const user = requireUser(req);
+            const savedUser = userRepository.getUserById(user.id);
+            if (!savedUser) {
+                throw new DomainError("User not found", "UNAUTHENTICATED");
+            }
+            sendJson(res, 200, publicUser(savedUser));
+        },
+    },
+
     // HEALTH
     {
         method: "GET",
@@ -210,10 +268,8 @@ const routes = [
         method: "POST",
         path: "/api/events",
         handler: async (req, res) => {
-            const event = await eventService.createEvent(
-                req.body,
-                req.headers["x-user-id"]
-            );
+            const user = requireRole(req, "organizer");
+            const event = await eventService.createEvent(req.body, user.id);
 
             sendJson(res, 201, serializeEvent(event));
         },
@@ -225,11 +281,8 @@ const routes = [
         method: "POST",
         path: "/api/events/:id/tiers",
         handler: async (req, res) => {
-            const tier = await eventService.addTier(
-                req.params.id,
-                req.body,
-                req.headers["x-user-id"]
-            );
+            const user = requireRole(req, "organizer");
+            const tier = await eventService.addTier(req.params.id, req.body, user.id);
 
             sendJson(res, 201, {
                 id: tier.id,
@@ -248,10 +301,8 @@ const routes = [
         method: "POST",
         path: "/api/events/:id/publish",
         handler: async (req, res) => {
-            const event = await eventService.publishEvent(
-                req.params.id,
-                req.headers["x-user-id"]
-            );
+            const user = requireRole(req, "organizer");
+            const event = await eventService.publishEvent(req.params.id, user.id);
 
             sendJson(res, 200, serializeEvent(event));
         },
@@ -263,10 +314,8 @@ const routes = [
         method: "POST",
         path: "/api/events/:id/unpublish",
         handler: async (req, res) => {
-            const event = await eventService.unpublishEvent(
-                req.params.id,
-                req.headers["x-user-id"]
-            );
+            const user = requireRole(req, "organizer");
+            const event = await eventService.unpublishEvent(req.params.id, user.id);
 
             sendJson(res, 200, serializeEvent(event));
         },
@@ -320,15 +369,72 @@ const routes = [
     },
 
 
+    // ATTENDEE TICKETS
+    {
+        method: "GET",
+        path: "/api/bookings",
+        handler: async (req, res) => {
+            const user = requireRole(req, "attendee");
+            const bookings = await repository.listBookingsByUser(user.id);
+            sendJson(res, 200, bookings.map(serializeBooking));
+        },
+    },
+
+    // ORGANIZER DASHBOARD EVENTS
+    {
+        method: "GET",
+        path: "/api/organizer/events",
+        handler: async (req, res) => {
+            const user = requireRole(req, "organizer");
+            const events = (await repository.listEvents())
+                .filter(event => event.organizerId === user.id);
+            sendJson(res, 200, events.map(serializeEvent));
+        },
+    },
+
+    // JOIN WAITLIST
+{
+    method: "POST",
+    path: "/api/waitlist",
+    handler: async (req, res) => {
+        const user = requireRole(req, "attendee");
+
+        const entry = await waitlistService.joinWaitlist(
+            req.body.tierId,
+            user.id,
+            req.body.quantity
+        );
+
+        sendJson(res, 201, entry);
+    },
+},
+
+// ACCEPT WAITLIST OFFER
+{
+    method: "POST",
+    path: "/api/waitlist/offers/:offerId/accept",
+    handler: async (req, res) => {
+        const user = requireRole(req, "attendee");
+
+        const booking = await waitlistService.acceptOffer(
+            req.params.offerId,
+            user.id
+        );
+
+        sendJson(res, 201, serializeBooking(booking));
+    },
+},
+
     // CREATE BOOKING
     {
         method: "POST",
         path: "/api/bookings",
         handler: async (req, res) => {
+            const user = requireRole(req, "attendee");
             const booking = await bookingService.createBooking(
                 req.body.tierId,
                 req.body.quantity,
-                req.headers["x-user-id"]
+                user.id
             );
 
             sendJson(res, 201, serializeBooking(booking));
@@ -341,9 +447,10 @@ const routes = [
         method: "GET",
         path: "/api/bookings/:reference",
         handler: async (req, res) => {
+            const user = requireRole(req, "attendee");
             const booking = await bookingService.getBooking(
                 req.params.reference,
-                req.headers["x-user-id"]
+                user.id
             );
 
             sendJson(res, 200, serializeBooking(booking));
@@ -356,25 +463,42 @@ const routes = [
         method: "POST",
         path: "/api/bookings/:reference/pay",
         handler: async (req, res) => {
+            const user = requireRole(req, "attendee");
             const booking = await bookingService.payBooking(
                 req.params.reference,
                 req.body.paymentToken,
-                req.headers["x-user-id"]
+                user.id
             );
 
             sendJson(res, 200, serializeBooking(booking));
         },
     },
 
+// REFUND PREVIEW
+{
+    method: "GET",
+    path: "/api/bookings/:reference/refund-preview",
+    handler: async (req, res) => {
+        const user = requireRole(req, "attendee");
+
+        const preview = await bookingService.getRefundPreview(
+            req.params.reference,
+            user.id
+        );
+
+        sendJson(res, 200, preview);
+    },
+},
 
     // CANCEL BOOKING
     {
         method: "POST",
         path: "/api/bookings/:reference/cancel",
         handler: async (req, res) => {
+            const user = requireRole(req, "attendee");
             const booking = await bookingService.cancelBooking(
                 req.params.reference,
-                req.headers["x-user-id"]
+                user.id
             );
 
             sendJson(res, 200, serializeBooking(booking));
@@ -414,9 +538,9 @@ export async function router(req, res) {
         });
 
     } catch (error) {
-        console.error(error);
+        if (error.code === undefined) console.error("Request failed");
 
-        if (res.headerssent) {
+        if (res.headersSent) {
           res.destroy();
           return;
         }

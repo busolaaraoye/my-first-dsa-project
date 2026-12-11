@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { el, formatMoney, formatDate } from "../ui.js";
+import { session } from "../session.js";
 
 const root = document.querySelector("#event-content");
 const eventId = new URLSearchParams(location.search).get("id");
@@ -13,23 +14,93 @@ function showMessage(container, message, type = "error") {
   container.replaceChildren(box);
 }
 
+function getSeatsLeft(tier) {
+  return tier.seatsLeft ?? (tier.capacity - tier.sold);
+}
+
+
 function renderTier(event, tier) {
-  const left = tier.capacity - tier.sold;
+  const left = getSeatsLeft(tier);
   const soldOut = left <= 0;
-  const radio = el("input", { type: "radio", name: "tier", value: tier.id, ...(soldOut ? { disabled: "disabled" } : {}) });
+
+  const radio = el("input", {
+    type: "radio",
+    name: "tier",
+    value: tier.id,
+    ...(soldOut ? { disabled: "disabled" } : {})
+  });
+
   radio.addEventListener("change", () => {
     selectedTier = tier;
     document.querySelector("#quantity").max = String(Math.min(10, left));
-    document.querySelector("#quantity-hint").textContent = `Up to ${Math.min(10, left)} ticket(s) available`;
+    document.querySelector("#quantity-hint").textContent =
+      `Up to ${Math.min(10, left)} ticket(s) available`;
     updateTotal();
   });
+
   const details = el("div", { className: "tier-details" }, [
     el("strong", { text: tier.name }),
-    el("span", { className: "muted small", text: soldOut ? "Sold out" : `${left} available` })
+    el("span", {
+      className: "muted small",
+      text: soldOut ? "Sold out" : `${left} available`
+    })
   ]);
-  const label = el("label", { className: `tier-option ${soldOut ? "is-sold-out" : ""}` }, [radio, details, el("strong", { className: "tier-price", text: formatMoney(tier.priceCents) })]);
-  return label;
+
+  const label = el("label", {
+    className: `tier-option ${soldOut ? "is-sold-out" : ""}`
+  }, [
+    radio,
+    details,
+    el("strong", {
+      className: "tier-price",
+      text: formatMoney(tier.priceCents)
+    })
+  ]);
+
+  if (!soldOut) return label;
+
+  const waitlistArea = el("div", { className: "waitlist-area" });
+
+  const joinButton = el("button", {
+    className: "button button-wide",
+    type: "button"
+  }, "Join Waitlist");
+
+  joinButton.addEventListener("click", async () => {
+    if (!session.token) {
+      location.href = "/login.html";
+      return;
+    }
+
+    joinButton.disabled = true;
+    joinButton.textContent = "Joining...";
+
+    try {
+      await api.joinWaitlist({
+        tierId: tier.id,
+        quantity: 1
+      });
+
+      showMessage(
+        waitlistArea,
+        "You have successfully joined the waitlist!",
+        "success"
+      );
+      joinButton.textContent = "Joined";
+    } catch (error) {
+      showMessage(waitlistArea, error.message);
+      joinButton.disabled = false;
+      joinButton.textContent = "Join Waitlist";
+    }
+  });
+
+  return el("div", { className: "sold-out-tier" }, [
+    label,
+    joinButton,
+    waitlistArea
+  ]);
 }
+
 
 function updateTotal() {
   const quantity = Number(document.querySelector("#quantity")?.value || 1);
@@ -62,11 +133,9 @@ function renderCheckout(event) {
   const message = el("div", { id: "checkout-message", "aria-live": "polite" });
   const reference = el("p", { className: "muted small", text: `Booking reference: ${booking.reference}` });
   const amount = el("p", { className: "checkout-total", text: formatMoney(booking.amountCents) });
-  const numberLabel = el("label", { for: "card-number", text: "Demo card number" });
-  const number = el("input", { id: "card-number", name: "cardNumber", inputmode: "numeric", autocomplete: "cc-number", placeholder: "4242 4242 4242 4242", required: "required", minlength: "12", maxlength: "19" });
-  const hint = el("p", { className: "muted small", text: "Use any 12–19 digit number to succeed. A number ending in 0002 simulates a declined payment." });
+  const hint = el("p", { className: "muted small", text: "This is a demo checkout. No card details are required and no real payment will be taken." });
   const pay = el("button", { className: "button button-dark button-wide", id: "pay-button", type: "submit" }, "Pay with demo card");
-  form.append(numberLabel, number, hint, message, pay);
+  form.append(hint, message, pay);
   checkout.append(
     el("div", { className: "checkout-heading" }, [el("div", {}, [el("span", { className: "eyebrow", text: "SECURE CHECKOUT · DEMO" }), el("h2", { text: "Complete your booking" })]), el("div", { className: "timer" }, [el("span", { className: "muted small", text: "Tickets held for" }), el("strong", { id: "countdown", text: "10:00" })])]),
     reference, amount, form
@@ -80,16 +149,14 @@ function renderCheckout(event) {
     pay.textContent = "Processing…";
     message.replaceChildren();
     try {
-      await api.pay(booking.reference, number.value);
+      await api.pay(booking.reference);
       clearInterval(countdownHandle);
       showMessage(message, "Payment successful! Your demo booking is confirmed.", "success");
       pay.textContent = "Payment complete";
-      number.disabled = true;
     } catch (error) {
       showMessage(message, error.message);
       pay.disabled = false;
       pay.textContent = "Try payment again";
-      number.focus();
     }
   });
 }
@@ -102,18 +169,23 @@ async function render() {
   try {
     const event = await api.getEvent(eventId);
     document.title = `${event.title} | Eventry`;
-    const image = el("img", { className: "detail-image", src: event.image, alt: `${event.title} event` });
+    const image = event.image ? el("img", { className: "detail-image", src: event.image, alt: `${event.title} event` }) : null;
     const info = el("section", { className: "event-info" }, [
-      el("span", { className: "eyebrow", text: event.category }),
+      el("span", { className: "eyebrow", text: event.category || "EVENT" }),
       el("h1", { text: event.title }),
-      el("p", { className: "event-meta", text: `▦ ${formatDate(event.date)} · ${event.time}` }),
+      el("p", { className: "event-meta", text: `▦ ${formatDate(event.date)} · ${event.time || "Time to be announced"}` }),
       el("p", { className: "event-meta", text: `⌖ ${event.venue}, ${event.city}` }),
-      el("p", { className: "detail-description", text: event.description })
+      el("p", { className: "detail-description", text: event.description || "Event details will be announced by the organizer." })
     ]);
     const tierList = el("div", { className: "tier-list" }, event.tiers.map(tier => renderTier(event, tier)));
     const quantity = el("input", { id: "quantity", type: "number", min: "1", max: "10", value: "1", required: "required" });
     quantity.addEventListener("input", () => {
-      if (selectedTier) quantity.value = String(Math.max(1, Math.min(Number(quantity.value) || 1, 10, selectedTier.capacity - selectedTier.sold)));
+      if (selectedTier) {
+        quantity.value = String(Math.max(
+          1,
+          Math.min(Number(quantity.value) || 1, 10, getSeatsLeft(selectedTier))
+        ));
+      }
       updateTotal();
     });
     const bookButton = el("button", { className: "button button-dark button-wide", type: "button", id: "book-button" }, "Continue to checkout");
@@ -128,14 +200,15 @@ async function render() {
       el("p", { className: "muted tiny", text: "Demo only — no real payment will be taken." }),
       bookingArea
     ]);
-    root.replaceChildren(image, info, ticketPanel);
+    root.replaceChildren(...(image ? [image, info, ticketPanel] : [info, ticketPanel]));
     bookButton.addEventListener("click", async () => {
       if (!selectedTier) {
         showMessage(bookingArea, "Choose an available ticket type first.");
         return;
       }
+      if (!session.token) { location.href = "/login.html"; return; }
       const qty = Number(quantity.value);
-      if (!Number.isInteger(qty) || qty < 1 || qty > 10 || qty > selectedTier.capacity - selectedTier.sold) {
+      if (!Number.isInteger(qty) || qty < 1 || qty > 10 || qty > getSeatsLeft(selectedTier)) {
         showMessage(bookingArea, "Choose a quantity from 1 to 10, within the available seats.");
         return;
       }

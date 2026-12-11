@@ -168,3 +168,111 @@ I practised SQLite, database schemas, repositories, SQL constraints, parameteris
 **Review and responsibility:**
 
 AI suggestions were reviewed and tested during development. I remain responsible for understanding the implementation and verifying that the project meets the requirements.
+
+## Build 6 – Frontend on Mock Data
+
+**AI tool used:** ChatGPT
+
+**Purpose:** To build the Eventry frontend using HTML, CSS and JavaScript, allowing users to browse events, view event details, select tickets and complete a mock checkout.
+
+**Assistance received:**
+
+- Creating the frontend structure using HTML, CSS and JavaScript.
+- Implementing event browsing using mock data.
+- Implementing event search, filtering and sorting.
+- Displaying individual event details and available ticket tiers.
+- Implementing ticket selection and quantity controls.
+- Creating the checkout countdown.
+- Implementing the mock card payment interface.
+- Debugging frontend issues and reviewing the implementation.
+
+**Problems identified and corrections:**
+
+- Frontend implementation was reviewed against the Build 6 requirement to use mock data.
+- The frontend was kept separate from the real API integration, which was reserved for Build 7.
+
+**Testing and verification:**
+
+- The frontend was reviewed against the Build 6 milestone requirements.
+- The event browsing, ticket selection and checkout features were checked during development.
+
+**Note:** The exact final automated test count and individual Build 6 corrections are not included here because they have not been independently confirmed.
+
+**Learning outcomes:**
+
+I practised HTML, CSS, JavaScript in the browser, DOM manipulation, event handling, forms, ES modules and frontend development.
+
+I also learned how a frontend can display and work with mock data before being connected to a real backend API.
+
+**Review and responsibility:**
+
+AI suggestions were reviewed during development. I remain responsible for understanding the frontend implementation, checking its behaviour and ensuring that it meets the course requirements.
+
+---
+
+## Build 7 – Login, Roles and a Connected App
+
+**AI tool used:** ChatGPT
+
+**Purpose:** To implement user signup and login, authentication, role-based permissions, private user data and connect the Eventry website to the real API.
+
+**Assistance received:**
+
+- Implementing user signup and login.
+- Hashing passwords using Node.js `scrypt` with a fresh random salt.
+- Implementing signed HS256 authentication tokens.
+- Creating token verification for protected API routes.
+- Implementing the `/api/auth/me` endpoint.
+- Replacing the previous `x-user-id` authentication approach with bearer-token authentication.
+- Implementing attendee, organizer and staff roles.
+- Protecting event management and booking routes according to user roles.
+- Connecting frontend API requests to the backend using `fetch`.
+- Implementing the attendee tickets page and organizer dashboard.
+- Storing user accounts in SQLite.
+- Debugging authentication and authorization issues and reviewing the implementation.
+
+**Problems identified and corrections:**
+
+1. **Authentication method**
+
+   - Build 4 used the `x-user-id` header to identify users.
+   - Build 7 introduced signed bearer-token authentication.
+   - Updated protected API requests to use `Authorization: Bearer <token>`.
+
+2. **Public account registration**
+
+   - Public signup was restricted to attendee and organizer accounts.
+   - Staff accounts were excluded from public signup and reserved for trusted administrative provisioning.
+
+3. **Database integration boundary**
+
+   - User accounts were stored in SQLite.
+   - The existing event and booking service repositories remained in memory.
+   - The project documentation was kept clear that event and booking data would reset when the server restarted.
+
+4. **Token secret configuration**
+
+   - A development-only fallback secret was retained for local development.
+   - Production was configured to require a long random `TOKEN_SECRET`.
+   - Production secrets must not be committed to the repository.
+
+**Testing and verification:**
+
+- Tested user signup and login.
+- Tested password hashing and authentication.
+- Tested token verification and protected routes.
+- Tested invalid-token and wrong-role access.
+- Tested attendee and organizer permissions.
+- Tested booking privacy and event ownership restrictions.
+- Verified the connected website could communicate with the real API.
+- Latest recorded result: 57 tests passed, 0 failed.
+
+**Learning outcomes:**
+
+I practised password hashing, authentication, authorization, signed tokens, role-based access control, SQLite user storage and frontend API communication using `fetch`.
+
+I also learned the difference between authentication (confirming who a user is) and authorization (checking what that user is allowed to do).
+
+Review and responsibility:
+
+AI suggestions were reviewed, tested and corrected during development. I remain responsible for understanding the implementation, verifying its behaviour and ensuring that the final project meets the course requirements.
