@@ -11,6 +11,8 @@ import { createWaitlistService } from "../services/waitlistService.js";
 import { createMaintenanceJob } from "../jobs/maintenance.js";
 import { userRepository } from "../repositories/users.js";
 import { requireUser, requireRole } from "./guards.js";
+import { createCheckinService } from "../services/checkinService.js";
+import { createRateLimiter } from "../lib/rateLimit.js";
 
 const PUBLIC_DIR = path.resolve("public");
 
@@ -36,6 +38,9 @@ const maintenanceTimer = setInterval(runMaintenance, 60 * 1000);
 maintenanceTimer.unref?.();
 
 const eventService = createEventService(repository);
+const checkinService = createCheckinService(repository);
+const loginLimiter = createRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000 });
+const checkinLimiter = createRateLimiter({ limit: 20, windowMs: 60 * 1000 });
 const bookingService = createBookingService(
     repository,
     paymentGateway
@@ -52,6 +57,23 @@ function sendJson(res, statusCode, data) {
     res.end(JSON.stringify(data));
 }
 
+function rejectIfRateLimited(req, res, limiter, retryAfterSeconds) {
+    const ipAddress = req.socket?.remoteAddress ?? "unknown";
+
+    if (limiter.allow(ipAddress)) {
+        return false;
+    }
+
+    res.setHeader?.("Retry-After", String(retryAfterSeconds));
+    sendJson(res, 429, {
+        error: {
+            code: "RATE_LIMITED",
+            message: "Too many attempts. Please try again later.",
+        },
+    });
+    return true;
+}
+
 
 // Convert application error codes into HTTP status codes.
 function getStatusCode(error) {
@@ -61,12 +83,15 @@ function getStatusCode(error) {
         INVALID_JSON: 400,
         BAD_JSON: 400,
         BAD_REQUEST: 400,
+        INVALID_TICKET: 400,
 
         UNAUTHENTICATED: 401,
         INVALID_CREDENTIALS: 401,
         PAYMENT_DECLINED: 402,
         FORBIDDEN: 403,
         NOT_FOUND: 404,
+        ALREADY_CHECKED_IN: 409,
+        RATE_LIMITED: 429,
 
         EMAIL_TAKEN: 409,
         SOLD_OUT: 409,
@@ -222,6 +247,27 @@ export function matchPath(routePath, requestPath) {
 
 // All Build 4 API routes.
 const routes = [
+    {
+    method: "POST",
+    path: "/api/checkin",
+    handler: async (req, res) => {
+        if (rejectIfRateLimited(req, res, checkinLimiter, 60)) return;
+
+        const user = requireRole(req, "staff");
+
+        const { token, eventId } = req.body ?? {};
+
+        if (!token || !eventId) {
+            throw new DomainError(
+                "Ticket code and event ID are required",
+                "BAD_REQUEST"
+            );
+        }
+
+        const booking = await checkinService.checkIn(token, eventId, user);
+        sendJson(res, 200, booking);
+    },
+},
 
     // AUTHENTICATION
     {
@@ -236,6 +282,8 @@ const routes = [
         method: "POST",
         path: "/api/auth/login",
         handler: async (req, res) => {
+            if (rejectIfRateLimited(req, res, loginLimiter, 900)) return;
+
             const result = await authService.login(req.body);
             sendJson(res, 200, result);
         },

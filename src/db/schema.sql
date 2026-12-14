@@ -84,3 +84,13 @@ ON waitlist_entries(tier_id, status, joined_at);
 
 CREATE INDEX IF NOT EXISTS idx_waitlist_offers_status
 ON waitlist_offers(status);
+
+
+CREATE TABLE IF NOT EXISTS staff_event_assignments (
+    staff_user_id TEXT NOT NULL,
+    event_id TEXT NOT NULL,
+    assigned_at TEXT NOT NULL,
+    PRIMARY KEY (staff_user_id, event_id),
+    FOREIGN KEY (staff_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+);

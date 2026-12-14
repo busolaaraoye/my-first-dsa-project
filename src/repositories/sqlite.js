@@ -45,9 +45,11 @@ function mapBooking(row) {
         customerName: row.customer_name,
         quantity: row.quantity,
         totalPrice: row.total_price,
-        status: row.status.toUpperCase(),
+        status: row.status,
         paymentReference: row.payment_reference,
         createdAt: row.created_at,
+        ticketToken: row.ticket_token,
+        checkedInAt: row.checked_in_at,
     };
 }
 
@@ -176,6 +178,27 @@ export function createSQLiteRepository() {
             return this.getTierById(tierId);
         },
 
+        // STAFF EVENT ASSIGNMENTS
+        async isStaffAssignedToEvent(staffUserId, eventId) {
+            const assignment = db.prepare(`
+                SELECT 1 FROM staff_event_assignments
+                WHERE staff_user_id = ? AND event_id = ?
+            `).get(staffUserId, eventId);
+
+            return Boolean(assignment);
+        },
+
+        async assignStaffToEvent(staffUserId, eventId) {
+            db.prepare(`
+                INSERT OR IGNORE INTO staff_event_assignments (
+                    staff_user_id, event_id, assigned_at
+                )
+                VALUES (?, ?, ?)
+            `).run(staffUserId, eventId, new Date().toISOString());
+
+            return this.isStaffAssignedToEvent(staffUserId, eventId);
+        },
+
         // BOOKINGS
         async saveBooking(booking) {
             const createdAt =
@@ -244,14 +267,17 @@ export function createSQLiteRepository() {
             const updated = { ...booking, ...updates };
 
             db.prepare(`
-                UPDATE bookings
-                SET status = ?, payment_reference = ?
-                WHERE reference = ?
-            `).run(
-                updated.status.toLowerCase(),
-                updated.paymentReference ?? null,
-                reference
-            );
+            UPDATE bookings
+            SET status = ?,
+            payment_reference = ?,
+            ticket_token = ?
+            WHERE reference = ?
+        `).run(
+            updated.status.toLowerCase(),
+            updated.paymentReference ?? null,
+            updated.ticketToken ?? null,
+            reference
+        );
 
             return this.getBookingByReference(reference);
         },
@@ -320,5 +346,25 @@ export function createSQLiteRepository() {
                 throw error;
             }
         },
+        async checkInBooking(reference, eventId) {
+    const result = db.prepare(`
+        UPDATE bookings
+        SET status = 'checked_in',
+            checked_in_at = ?
+        WHERE reference = ?
+          AND event_id = ?
+          AND status = 'paid'
+    `).run(
+        new Date().toISOString(),
+        reference,
+        eventId
+    );
+
+    if (result.changes !== 1) {
+        return null;
+    }
+
+    return this.getBookingByReference(reference);
+},
     };
 }

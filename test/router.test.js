@@ -88,3 +88,24 @@ test("GET / serves the Eventry homepage", async () => {
         await new Promise((resolve) => app.close(resolve));
     }
 });
+
+
+test("HTTP responses include security headers", async () => {
+    app.listen(0);
+
+    try {
+        const response = await fetch(`http://localhost:${app.address().port}/health`);
+
+        assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+        assert.equal(
+            response.headers.get("referrer-policy"),
+            "strict-origin-when-cross-origin"
+        );
+        assert.match(
+            response.headers.get("content-security-policy"),
+            /script-src 'self'/
+        );
+    } finally {
+        await new Promise(resolve => app.close(resolve));
+    }
+});

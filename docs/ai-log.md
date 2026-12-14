@@ -276,3 +276,33 @@ I also learned the difference between authentication (confirming who a user is) 
 Review and responsibility:
 
 AI suggestions were reviewed, tested and corrected during development. I remain responsible for understanding the implementation, verifying its behaviour and ensuring that the final project meets the course requirements.
+
+## Build 9 — QR Check-in, CI and Security
+
+**AI tool used:** ChatGPT
+
+**Purpose:** To complete signed QR tickets, staff check-in, automated CI and baseline HTTP security.
+
+**Assistance received:**
+- Reviewed the existing ticket-token implementation and hardened malformed-signature rejection.
+- Connected paid-booking tokens to SQLite and the attendee tickets response.
+- Added staff-to-event assignments and a trusted staff provisioning script.
+- Added staff-only check-in with an atomic PAID-to-CHECKED_IN database update.
+- Corrected the check-in page to use the same session storage as the rest of the frontend.
+- Added security headers, request-body size limits and rate limiting for login and check-in.
+- Added GitHub Actions to run the Node test suite on pushes and pull requests.
+
+**Problems identified and corrections:**
+- The check-in page originally read a different browser-storage key from the login flow. It now uses the shared session module.
+- The first ticket-token verifier accepted a valid hexadecimal signature followed by malformed extra characters. It now validates the exact signature format before comparing signatures.
+- The check-in route did not map invalid and repeated ticket errors to the intended HTTP status codes. These are now mapped to 400 and 409.
+- Staff event assignment was not enforced. A staff member must now be assigned to the event before checking tickets in.
+- The SQLite repository returned uppercase booking states while the domain state machine uses lowercase states. This prevented real database-backed payments from passing the pending-state check. The repository now returns the canonical lowercase state consistently, and the tickets page uses that same value.
+
+**Testing:**
+- The original 83 tests passed before the additional Build 9 tests.
+- Added tests for check-in, forged tokens, wrong roles, event assignment, cancelled bookings, repeated scans, simultaneous scans, rate limiting and security headers.
+- Latest local verification: 96 tests passed, 0 failed.
+
+**Review and responsibility:**
+The implementation was reviewed against the Build 9 requirements. The browser demo and GitHub Actions run still need to be completed after applying the final changes to the working project.

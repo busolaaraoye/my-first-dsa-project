@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { createBookingService } from "../src/services/bookingService.js";
 import { BOOKING_STATES } from "../src/domain/bookingStateMachine.js";
+process.env.TICKET_TOKEN_SECRET ??= "test-only-ticket-secret";
 
 const userId = "user-1";
 

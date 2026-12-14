@@ -102,19 +102,22 @@ async function load() {
   }
 }
 
-document.querySelector('#event-form').addEventListener('submit', async (event) => {
+const eventForm = document.querySelector('#event-form');
+eventForm.addEventListener('submit', async (event) => {
   event.preventDefault();
 
-  const button = event.currentTarget.querySelector('button');
+  // Keep a direct reference before awaiting the API request.
+  const form = event.currentTarget;
+  const button = form.querySelector('button');
   button.disabled = true;
   message.textContent = 'Creating event…';
 
   try {
     await api.createEvent(
-      Object.fromEntries(new FormData(event.currentTarget))
+      Object.fromEntries(new FormData(form))
     );
 
-    event.currentTarget.reset();
+    form.reset();
     message.textContent = 'Event created. Add a ticket tier before publishing.';
     await load();
   } catch (error) {

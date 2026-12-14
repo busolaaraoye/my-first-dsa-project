@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Verify Eventry tickets and check in attendees.">
+  <title>Staff check-in | Eventry</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="site-header"><a class="brand" href="/">eventry<span>.</span></a><a class="nav-link" href="/">Back to events</a></header>
+  <main class="page-wrap">
+    <span class="eyebrow">EVENT OPERATIONS</span>
+    <h1>Staff check-in</h1>
+    <p class="muted">Verify a ticket code and securely check in its attendee.</p>
+    <form id="checkin-form">
+      <label for="ticket-token">Ticket code</label>
+      <textarea id="ticket-token" name="token" placeholder="Paste the ticket QR code text here" required></textarea>
+      <label for="event-id">Event ID</label>
+      <input id="event-id" name="eventId" type="text" placeholder="Enter the event ID" required>
+      <button type="submit">Verify and check in</button>
+    </form>
+    <p id="result" role="status" aria-live="polite"></p>
+  </main>
+  <footer class="site-footer">Made for moments that matter. <span>Eventry © 2026</span></footer>
+  <script src="/js/checkin.js" defer></script>
+</body>
+</html>
