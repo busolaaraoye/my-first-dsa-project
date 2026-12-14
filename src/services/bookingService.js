@@ -1,5 +1,5 @@
-
 import { calculateRefund } from "../domain/refundPolicy.js";
+import { createTicketToken } from "../lib/ticketToken.js";
 
 import {
     BOOKING_STATES,
@@ -312,6 +312,10 @@ export function createBookingService(
             );
 
             updatedBooking.paymentReference = payment.reference;
+            updatedBooking.ticketToken = createTicketToken(
+                booking.reference,
+                clock.now().getTime()
+            );
 
             await repository.updateBooking(reference, updatedBooking);
 

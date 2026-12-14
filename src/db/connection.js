@@ -73,3 +73,23 @@ const bookingColumns = db
 if (!bookingColumns.includes("created_at")) {
     db.exec("ALTER TABLE bookings ADD COLUMN created_at TEXT");
 }
+// Add check-in timestamp to older bookings tables.
+if (!bookingColumns.includes("checked_in_at")) {
+    db.exec("ALTER TABLE bookings ADD COLUMN checked_in_at TEXT");
+}
+// Add ticket token column to older bookings tables.
+if (!bookingColumns.includes("ticket_token")) {
+    db.exec("ALTER TABLE bookings ADD COLUMN ticket_token TEXT");
+}
+
+// Build 9: trusted staff-to-event assignments.
+db.exec(`
+    CREATE TABLE IF NOT EXISTS staff_event_assignments (
+        staff_user_id TEXT NOT NULL,
+        event_id TEXT NOT NULL,
+        assigned_at TEXT NOT NULL,
+        PRIMARY KEY (staff_user_id, event_id),
+        FOREIGN KEY (staff_user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+    );
+`);

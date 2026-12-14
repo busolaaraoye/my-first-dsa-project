@@ -1,0 +1,17 @@
+EVENTRY BUILD 9 PATCH
+
+Extract this ZIP directly into your existing my-first-dsa-project folder.
+Allow files to be overwritten when Windows asks.
+
+This is a source-code overlay only. It intentionally does NOT include:
+- .env or any secret values
+- .git history
+- data/eventry.db or data/eventry.old.db
+
+After extracting:
+1. Keep your existing .env file locally.
+2. Ensure it contains TICKET_TOKEN_SECRET with a long random value.
+3. Run npm test.
+4. Follow docs/build-9.md for staff provisioning and the final demo.
+
+Do not commit .env or database files.

@@ -1,4 +1,3 @@
-
 import { api } from '../api.js';
 import { session } from '../session.js';
 
@@ -22,6 +21,7 @@ try {
   }
 
   for (const ticket of tickets) {
+    const status = String(ticket.status ?? '').toLowerCase();
     const card = document.createElement('article');
     card.className = 'event-card';
 
@@ -33,7 +33,28 @@ try {
 
     card.append(heading, details);
 
-    if (ticket.status === 'PAID' || ticket.status === 'PENDING') {
+    let qrHeading = null;
+    let qrContainer = null;
+
+    // Display a QR code for paid bookings.
+    if (status === 'paid' && ticket.ticketToken) {
+      qrHeading = document.createElement('h3');
+      qrHeading.textContent = 'Your ticket QR code';
+
+      qrContainer = document.createElement('div');
+      qrContainer.className = 'ticket-qr';
+
+      new QRCode(qrContainer, {
+        text: ticket.ticketToken,
+        width: 200,
+        height: 200,
+        correctLevel: QRCode.CorrectLevel.H
+      });
+
+      card.append(qrHeading, qrContainer);
+    }
+
+    if (status === 'paid' || status === 'pending') {
       const cancelButton = document.createElement('button');
       cancelButton.textContent = 'Preview cancellation';
 
@@ -61,6 +82,8 @@ try {
               details.textContent = `${ticket.quantity} ticket(s) · CANCELLED`;
               cancelButton.remove();
               confirmButton.remove();
+              qrHeading?.remove();
+              qrContainer?.remove();
             } catch (error) {
               message.textContent = error.message;
               confirmButton.disabled = false;

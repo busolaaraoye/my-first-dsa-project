@@ -1,0 +1,14 @@
+# Environment secrets
+.env
+.env.*
+
+# Allow the example file
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Database files
+data/*.db
+data/*.db-shm
+data/*.db-wal
